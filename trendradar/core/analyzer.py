@@ -8,6 +8,9 @@
 - count_word_frequency: 统计词频
 """
 
+import html
+import re
+import unicodedata
 from typing import Dict, List, Tuple, Optional, Callable
 
 from trendradar.core.frequency import matches_word_groups, _word_matches
@@ -88,6 +91,66 @@ def format_time_display(
         return first_display
     else:
         return f"[{first_display} ~ {last_display}]"
+
+
+def _normalize_topic(title: str) -> str:
+    """归一化标题：用于识别「同一热点在多个平台各占一条」的重复。"""
+    if not isinstance(title, str):
+        title = "" if title is None else str(title)
+    text = re.sub(r"<[^>]+>", "", title)
+    text = html.unescape(text)
+    text = unicodedata.normalize("NFKC", text)
+    text = re.sub(r"#([^#]{1,60})#", r"\1", text)
+    text = re.sub(r"[\s\u3000]+", "", text)
+    text = re.sub(r"[^\w\u4e00-\u9fff]", "", text)
+    return text.lower()
+
+
+def _dedup_same_topic(titles):
+    """同一热点跨平台重复时只保留一条，并把来源与热度合并到保留项。
+
+    判定（从严，避免误杀不同事件）：
+    1. 归一化后完全一致；
+    2. 或短标题不少于 8 个字且被长标题完整包含。
+    """
+    if not titles:
+        return titles
+    kept = []
+    keys = []
+    for item in titles:
+        key = _normalize_topic(item.get("title", ""))
+        if not key:
+            kept.append(item)
+            keys.append("")
+            continue
+        merged = False
+        for idx, exist_key in enumerate(keys):
+            if not exist_key:
+                continue
+            same = key == exist_key
+            if not same:
+                if len(key) <= len(exist_key):
+                    short, long_ = key, exist_key
+                else:
+                    short, long_ = exist_key, key
+                same = len(short) >= 8 and short in long_
+            if same:
+                base = kept[idx]
+                try:
+                    base["count"] = int(base.get("count", 1)) + int(item.get("count", 1))
+                except (TypeError, ValueError):
+                    pass
+                src_name = item.get("source_name")
+                if src_name and src_name != base.get("source_name"):
+                    also = base.setdefault("also_on", [])
+                    if src_name not in also:
+                        also.append(src_name)
+                merged = True
+                break
+        if not merged:
+            kept.append(item)
+            keys.append(key)
+    return kept
 
 
 def count_word_frequency(
@@ -447,6 +510,9 @@ def count_word_frequency(
                 -x["count"],
             ),
         )
+
+        # 跨平台同标题去重：同一热点在多个平台各占一条时，只保留热度最高的一条
+        sorted_titles = _dedup_same_topic(sorted_titles)
 
         # 应用最大显示数量限制（优先级：单独配置 > 全局配置）
         group_max_count = group_key_to_max_count.get(group_key, 0)
