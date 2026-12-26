@@ -512,7 +512,19 @@ def count_word_frequency(
         )
 
         # 跨平台同标题去重：同一热点在多个平台各占一条时，只保留热度最高的一条
+        _before_dedup = len(sorted_titles)
         sorted_titles = _dedup_same_topic(sorted_titles)
+        if _before_dedup != len(sorted_titles):
+            _merged_info = [
+                "%s <- %s" % (t.get("title"), "/".join(t.get("also_on") or []))
+                for t in sorted_titles
+                if t.get("also_on")
+            ]
+            print(
+                "[去重] %s: %d -> %d | %s"
+                % (group_key, _before_dedup, len(sorted_titles), " ; ".join(_merged_info)),
+                flush=True,
+            )
 
         # 应用最大显示数量限制（优先级：单独配置 > 全局配置）
         group_max_count = group_key_to_max_count.get(group_key, 0)
