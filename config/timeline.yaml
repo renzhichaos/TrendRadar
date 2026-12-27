@@ -474,7 +474,7 @@ custom:
 
     slot_noon:
       name: "午后热点"
-      start: "14:30"
+      start: "12:00"
       end: "15:29"
       push: true
       report_mode: "current"
