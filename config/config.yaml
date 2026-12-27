@@ -99,6 +99,9 @@ platforms:
     - id: "zhihu"
       name: "知乎"
       expected_domain: "zhihu.com"
+    - id: "github-trending-today"
+      name: "GitHub 日榜"
+      expected_domain: "github.com"
 
 
 
@@ -286,15 +289,15 @@ display:
 
     rss: false                        # RSS 订阅区域（短剧选题已关闭 RSS，这里同步关闭）
     web_search: false                 # 联网搜索区域（未配置 DeepSeek 搜索，先关闭）
-    standalone: false                 # 独立展示区：完整热榜/RSS，不受关键词过滤（true=显示, false=隐藏）
+    standalone: true                  # 独立展示区：完整热榜/RSS，不受关键词过滤（true=显示, false=隐藏）
     ai_analysis: false                # AI 分析区域（未配 AI Key，先关闭）
 
   # 独立展示区：将指定平台/RSS 完整展示，不受关键词过滤
   # 推送展示由 regions.standalone 控制，AI 分析由 ai_analysis.include_standalone 控制
   standalone:
-    platforms: ["zhihu", "wallstreetcn-hot"]     # 热榜平台 ID 列表（如 ["zhihu", "weibo"]）
+    platforms: ["github-trending-today"]         # 热榜平台 ID 列表（如 ["zhihu", "weibo"]）
     rss_feeds: []                                # RSS 源 ID 列表（如 ["hacker-news"]）
-    max_items: 20                                # 每个源最多展示条数（0=不限制）
+    max_items: 10                                # 每个源最多展示条数（0=不限制）
 
 
 # ===============================================================
