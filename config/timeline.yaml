@@ -468,7 +468,7 @@ custom:
     slot_morning:
       name: "早档速览"
       start: "09:30"
-      end: "10:29"
+      end: "12:59"
       push: true
       report_mode: "current"
 
