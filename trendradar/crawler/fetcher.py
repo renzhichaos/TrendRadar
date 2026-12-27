@@ -11,6 +11,7 @@
 
 import json
 import random
+import re
 import time
 from typing import Dict, List, Tuple, Optional, Union
 from urllib.parse import urlparse
@@ -32,6 +33,60 @@ class DataFetcher:
         "Connection": "keep-alive",
         "Cache-Control": "no-cache",
     }
+
+    # 需要把简介写进标题的平台（newsnow 在 extra 里返回 hover 简介与 info 星标数）
+    # 说明：本地补丁。存储层只持久化 title/url/ranks，extra 入库即丢，
+    # 所以把可读信息直接拼进标题，独立展示区渲染时天然带简介。
+    # 这些平台在 core/analyzer 里被关键词豁免，不会污染关键词分组。
+    DESC_PLATFORMS = {"github-trending-today"}
+
+    # 标题里简介的最大字数（超出截断）
+    DESC_MAX_CHARS = 70
+
+    @classmethod
+    def _decorate_title(cls, platform_id: str, title: str, item: Dict) -> str:
+        """把 GitHub 榜单条目整理成「owner/repo ★19.8k · 一句话简介」"""
+        if platform_id not in cls.DESC_PLATFORMS:
+            return title
+
+        repo = str(item.get("id") or "").strip().lstrip("/")
+        name = repo or " ".join(str(title).split())
+
+        extra = item.get("extra") or {}
+        info = str(extra.get("info") or "")
+        hover = str(extra.get("hover") or "")
+
+        stars = ""
+        nums = re.findall(r"\d[\d,]*", info)
+        if nums:
+            try:
+                value = int(nums[0].replace(",", ""))
+                stars = "★%sk" % ("%.1f" % (value / 1000.0)).rstrip("0").rstrip(".")
+            except ValueError:
+                stars = ""
+
+        desc = hover
+        # 双语简介（如 "English | 中文"）优先取中文那一段
+        if "|" in desc:
+            cjk_parts = [p.strip() for p in desc.split("|") if re.search(r"[\u4e00-\u9fff]", p)]
+            if cjk_parts:
+                desc = cjk_parts[-1]
+        desc = " ".join(desc.split())
+        # 去掉会打乱 Markdown 链接文本的符号
+        desc = desc.replace("[", "").replace("]", "").replace("(", "").replace(")", "")
+        desc = desc.strip().rstrip(":：,，。. ")
+        if len(desc) > cls.DESC_MAX_CHARS:
+            cut = desc[: cls.DESC_MAX_CHARS - 1]
+            # 英文简介尽量切在词边界，避免半个单词
+            if re.search(r"[A-Za-z]$", cut) and " " in cut:
+                cut = cut[: cut.rfind(" ")]
+            desc = cut.rstrip() + "…"
+
+        parts = [name]
+        if stars:
+            parts.append(stars)
+        head = " ".join(parts)
+        return "%s · %s" % (head, desc) if desc else head
 
     def __init__(
         self,
@@ -208,6 +263,8 @@ class DataFetcher:
                         if title is None or isinstance(title, float) or not str(title).strip():
                             continue
                         title = str(title).strip()
+                        # GitHub 日榜等平台：标题带上 repo 全名、星标数与简介
+                        title = self._decorate_title(id_value, title, item)
                         url = item.get("url", "")
                         mobile_url = item.get("mobileUrl", "")
 
