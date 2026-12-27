@@ -16,6 +16,9 @@ from typing import Dict, List, Tuple, Optional, Callable
 from trendradar.core.frequency import matches_word_groups, _word_matches
 from trendradar.utils.time import DEFAULT_TIMEZONE
 
+# 本地补丁：只在「独立展示区」整榜展示、不参与关键词命中的平台
+KEYWORD_EXEMPT_SOURCES = {"github-trending-today"}
+
 
 def calculate_news_weight(
     title_data: Dict,
@@ -289,6 +292,11 @@ def count_word_frequency(
 
     for source_id, titles_data in results_to_process.items():
         total_titles += len(titles_data)
+
+        # 本地补丁：这些平台只在「独立展示区」整榜展示，不参与关键词命中。
+        # 例：GitHub 日榜的标题里带 repo 简介与星标数，参与匹配会把仓库塞进 AI/科技组。
+        if source_id in KEYWORD_EXEMPT_SOURCES:
+            continue
 
         if source_id not in processed_titles:
             processed_titles[source_id] = {}
